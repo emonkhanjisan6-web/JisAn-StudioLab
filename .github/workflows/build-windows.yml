@@ -82,7 +82,7 @@ jobs:
           Compress-Archive -Path dist\JisAnStudioLab -DestinationPath "dist\JisAnStudioLab-${{ steps.ver.outputs.version }}-portable-win64.zip"
 
       - name: Save the build files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: JisAnStudioLab-windows
           path: |
