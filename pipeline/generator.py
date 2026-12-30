@@ -59,6 +59,35 @@ class JobConfig:
     cpu_fallback: bool = True
 
 
+def subtitle_plan(subtitles, timing, asr_name, asr_ready):
+    """Decide whether to create subtitles. Never blocks voice generation.
+
+    Returns (run_subtitles, warning_or_None). Script timing needs no
+    recognition model, so it always runs when subtitles are requested.
+    """
+    if not subtitles:
+        return False, None
+    if timing == "script":
+        return True, None
+    if not asr_name:
+        return False, (
+            "Subtitles skipped: no subtitle (Whisper) model is selected. "
+            "Your voiceover will still be created. Download/select a model in Models, "
+            "or uncheck 'Create subtitles'. / "
+            "সাবটাইটেল বাদ দেওয়া হয়েছে: কোনো সাবটাইটেল (Whisper) মডেল সিলেক্ট করা নেই। "
+            "ভয়েস তৈরি হবে। Models থেকে মডেল download/select করুন, অথবা 'Create subtitles' uncheck করুন।"
+        )
+    if not asr_ready:
+        return False, (
+            f"Subtitles skipped: {asr_name} is not ready. "
+            "Your voiceover will still be created. Download it from Models, "
+            "or uncheck 'Create subtitles'. / "
+            f"সাবটাইটেল বাদ দেওয়া হয়েছে: {asr_name} ready নয়। "
+            "ভয়েস তৈরি হবে। Models থেকে download করুন, অথবা 'Create subtitles' uncheck করুন।"
+        )
+    return True, None
+
+
 def safe_name(name):
     name = re.sub(r"[^\w\-. ]+", "_", name.strip(), flags=re.UNICODE).strip(" .")
     return name or "Project"
@@ -79,6 +108,8 @@ class Generator:
         self.para_dir = self.project_dir / "paragraph_audio"
         self.meta_path = self.para_dir / "paragraphs.json"
         self.norms = []
+        self.run_subtitles = bool(job.subtitles)
+        self.subtitle_warning = None
 
     def cancel(self):
         self.cancel_event.set()
@@ -103,11 +134,14 @@ class Generator:
             raise JobError("Describe the voice you want in the Studio before generating.")
         if self.tts_model.voice_mode == "speakers" and not j.voice:
             raise JobError("Choose one of the premium voices first.")
-        if j.subtitles:
-            if not self.asr_model:
-                raise JobError("Select a subtitle model or turn subtitle generation off.")
-            if j.timing != "script" and compute_status(self.settings, self.asr_model) != READY:
-                raise JobError(f"{self.asr_model.name} is not ready. Open the Model Library and download or repair it first.")
+        # A missing/not-ready subtitle model must never block the voiceover:
+        # generate the voice, skip subtitles, and warn (see subtitle_plan).
+        asr_ready = bool(self.asr_model) and compute_status(self.settings, self.asr_model) == READY
+        self.run_subtitles, self.subtitle_warning = subtitle_plan(
+            j.subtitles, j.timing, self.asr_model.name if self.asr_model else "", asr_ready
+        )
+        if self.subtitle_warning:
+            self.log("Warning: " + self.subtitle_warning)
         if not split_paragraphs(j.script):
             raise JobError("No readable text was found in the script.")
 
@@ -185,14 +219,26 @@ class Generator:
         (self.project_dir / "project_settings.json").write_text(json.dumps(settings_dump, indent=2, ensure_ascii=False), encoding="utf-8")
         paragraphs = split_paragraphs(j.script)
         self.norms = [normalize(p, j.language, j.lexicon, j.normalize_text) for p in paragraphs]
-        tts_span = 70 if j.subtitles else 92
+        tts_span = 70 if self.run_subtitles else 92
         try:
             meta = self.load_meta()
             records = self._synthesize_all(paragraphs, meta, tts_span)
             self._check()
             result = self._finalize_audio(records)
-            if j.subtitles:
-                self._subtitles(result, records, tts_span)
+            if self.run_subtitles:
+                try:
+                    self._subtitles(result, records, tts_span)
+                except Cancelled:
+                    raise
+                except Exception as e:
+                    # Voice is already made; a subtitle failure must not lose it.
+                    self.subtitle_warning = (
+                        f"Subtitles skipped: subtitle creation failed ({e}). Your voiceover is ready. / "
+                        "সাবটাইটেল বাদ দেওয়া হয়েছে, কিন্তু ভয়েস তৈরি হয়ে গেছে।"
+                    )
+                    self.log("Warning: " + self.subtitle_warning)
+            result["subtitles_skipped"] = bool(j.subtitles and not result.get("srt") and not result.get("vtt"))
+            result["warning"] = self.subtitle_warning
             self.progress(100, "Done")
             result["project_dir"] = str(self.project_dir)
             result["paragraphs"] = records

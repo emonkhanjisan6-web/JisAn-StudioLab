@@ -50,7 +50,7 @@ from system.logs import get_logger
 from audio.chunker import count_words, estimate_seconds, format_duration, split_paragraphs
 from model_manager.catalog import models_for
 from model_manager.status import READY, compute_status
-from pipeline.generator import JobConfig, safe_name
+from pipeline.generator import JobConfig, safe_name, subtitle_plan
 from textnorm.normalizer import load_lexicon, normalize
 from voice_library.builtin import list_voices
 from voice_library.store import VoiceStore
@@ -346,6 +346,9 @@ class StudioPage(QWidget):
         self.timing.addItem("Script timing, no recognition", "script")
         sub.body.addWidget(label("Recognition model", "muted"))
         sub.body.addWidget(self.asr)
+        self.sub_warn = label("", "banner", True)
+        self.sub_warn.setVisible(False)
+        sub.body.addWidget(self.sub_warn)
         sub.body.addWidget(label("Timing", "muted"))
         sub.body.addWidget(self.timing)
         fmt = QHBoxLayout()
@@ -414,6 +417,7 @@ class StudioPage(QWidget):
         self.tts.currentIndexChanged.connect(self.on_tts_changed)
         self.sub_on.toggled.connect(self.on_sub_toggled)
         self.timing.currentIndexChanged.connect(self.on_sub_toggled)
+        self.asr.currentIndexChanged.connect(self.on_sub_toggled)
         return scroll
 
     def _build_action_bar(self):
@@ -700,6 +704,12 @@ class StudioPage(QWidget):
         for w in (self.timing, self.want_srt, self.want_vtt, self.want_txt, self.fine_btn):
             w.setEnabled(on)
         self.asr.setEnabled(on and not script_only)
+        # Inline, non-blocking warning: voice still generates without subtitles.
+        model = self.catalog.get(self.asr.currentData()) if self.asr.currentData() else None
+        ready = bool(model) and compute_status(self.settings, model) == READY
+        _, warning = subtitle_plan(on, self.timing.currentData(), model.name if model else "", ready)
+        self.sub_warn.setText(warning or "")
+        self.sub_warn.setVisible(bool(warning))
 
     def add_voice(self, path=None):
         # Adding a voice never requires the model to be downloaded/ready.
@@ -978,14 +988,18 @@ class StudioPage(QWidget):
         self.wave.load(result["wav"])
         self.on_position(0)
         self.fill_cues(result)
-        toast(self.window(), "Your voiceover is ready", "good")
+        if result.get("warning"):
+            self.sub_status.setText(f"Total length {format_duration(result['duration'])} — {result['warning']}")
+            toast(self.window(), result["warning"], "warn")
+        else:
+            toast(self.window(), "Your voiceover is ready", "good")
         self.generation_succeeded.emit(result)
 
     def fill_cues(self, result):
         self.cue_list.clear()
         path = result.get("srt") or result.get("vtt")
         if not result.get("srt"):
-            item = QListWidgetItem("Subtitles were not created for this run.")
+            item = QListWidgetItem(result.get("warning") or "Subtitles were not created for this run.")
             item.setFlags(Qt.ItemFlag.NoItemFlags)
             self.cue_list.addItem(item)
             return
