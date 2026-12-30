@@ -9,6 +9,51 @@ from model_manager.status import clear_ready, env_dir, env_python, model_dir
 
 TORCH_URL = "https://download.pytorch.org/whl/{idx}"
 
+# PyTorch CUDA wheel indexes, newest first. Recent PyTorch releases only
+# publish CUDA builds on the newest indexes (e.g. torch 2.16 is on cu132 /
+# cu130, while cu128 tops out at torch 2.11), and Blackwell cards such as
+# the RTX 5060 need cu128 or newer. Keep this list current.
+KNOWN_TORCH_INDEXES = ["cu132", "cu130", "cu128", "cu126"]
+
+TORCH_PACKAGES = ("torch", "torchaudio", "torchvision")
+
+
+def merged_torch_indexes(configured):
+    """Known-good indexes first, then any extra user-configured ones.
+
+    Settings saved by older versions hold a stale index list (e.g.
+    ["cu126", "cu128", "cu124"]) that no current PyTorch CUDA build exists
+    on, so the known list is always merged in ahead of the saved one.
+    Extra indexes the user added are preserved, in their relative order,
+    after the known ones.
+    """
+    merged = list(KNOWN_TORCH_INDEXES)
+    if isinstance(configured, (list, tuple)):
+        for idx in configured:
+            if isinstance(idx, str) and idx and idx not in merged:
+                merged.append(idx)
+    return merged
+
+
+def torch_install_attempts(versions, indexes):
+    """Ordered (index, specs, reinstall_flags, exact) install attempts.
+
+    First pass: the exact installed version of each torch-family package
+    on every index. If that version exists on no index (the usual failure
+    when PyPI shipped a newer CPU build than any CUDA index carries),
+    second pass: unpinned specs, i.e. the latest build each index has —
+    possibly a downgrade, but a working CUDA build beats a CPU build.
+    Only packages that are actually installed are included.
+    """
+    names = [n for n in TORCH_PACKAGES if n in versions]
+    reinstall = []
+    for name in names:
+        reinstall += ["--reinstall-package", name]
+    exact_specs = [f"{name}=={_clean_version(versions[name])}" for name in names]
+    attempts = [(idx, exact_specs, reinstall, True) for idx in indexes]
+    attempts += [(idx, list(names), reinstall, False) for idx in indexes]
+    return attempts
+
 
 class EnvError(Exception):
     pass
@@ -157,13 +202,11 @@ def _swap_torch_to_cuda(settings, py, env, log, cancel):
     log(f"[env] PyTorch state: {state}")
     if state.endswith("True"):
         return
-    specs = []
-    reinstall = []
-    for name, ver in versions.items():
-        specs.append(f"{name}=={_clean_version(ver)}")
-        reinstall += ["--reinstall-package", name]
-    for idx in settings.get("torch_indexes"):
-        log(f"[env] Trying CUDA build of PyTorch from the {idx} index")
+    indexes = merged_torch_indexes(settings.get("torch_indexes"))
+    log("[env] CUDA PyTorch indexes to try (newest first): " + ", ".join(indexes))
+    for idx, specs, reinstall, exact in torch_install_attempts(versions, indexes):
+        kind = "exact version" if exact else "latest available version"
+        log(f"[env] Trying CUDA build of PyTorch ({kind}) from the {idx} index")
         cmd = uv_base() + ["pip", "install", "--python", str(py), "--no-deps"] + reinstall + ["--index-url", TORCH_URL.format(idx=idx)] + specs
         rc = run_stream(cmd, log, env, cancel=cancel)
         if rc == 0:
@@ -171,9 +214,16 @@ def _swap_torch_to_cuda(settings, py, env, log, cancel):
             log(f"[env] PyTorch state: {state}")
             if state.endswith("True"):
                 return
-            log("[env] The CUDA build of PyTorch is installed but no usable NVIDIA GPU was found (the GPU may be switched off). This model will run on the CPU.")
-            return
-    log("[env] WARNING: could not get a working CUDA build of PyTorch. This model will run on the CPU, which is much slower.")
+            # A CUDA build installed but the GPU is unusable with it (for
+            # example the driver is too old for this CUDA version). An
+            # older index may still work, so keep trying instead of
+            # settling for the CPU.
+            log(f"[env] The {idx} CUDA build installed but CUDA is not usable with it; trying the next index.")
+    log(
+        "[env] WARNING: could not get a working CUDA build of PyTorch, so this model will run on the CPU, "
+        "which is much slower. If you have an NVIDIA GPU, update its driver (version 580 or newer is needed "
+        "for CUDA 13 builds) and press Re-verify on this model to retry the CUDA install."
+    )
 
 
 def sharing_models(settings, catalog, model):

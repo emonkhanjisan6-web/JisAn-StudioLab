@@ -43,7 +43,7 @@ DEFAULTS = {
     "device": "auto",
     "precision": "bf16",
     "cpu_fallback": True,
-    "torch_indexes": ["cu126", "cu128", "cu124"],
+    "torch_indexes": ["cu132", "cu130", "cu128", "cu126"],
     "hf_token": "",
     "mp3_bitrate": "192k",
     "sample_rate": 0,

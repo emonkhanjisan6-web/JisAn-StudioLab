@@ -80,6 +80,12 @@ CPU mode is much slower than a GPU. Some practical advice: try a one-minute scri
 
 To use the GPU again later, set Device back to **Auto**, then press **Repair / Retry** on each model so that the CUDA build of PyTorch is installed.
 
+### GPU / CUDA fix in 1.0.1
+
+Version 1.0.0 looked for CUDA builds of PyTorch on old download indexes (cu126/cu128/cu124) where current PyTorch versions have no CUDA build, so models could verify as **Ready** but silently run on the CPU (`torch ...+cpu`, `cuda_available: False`) even with a good NVIDIA GPU. Version 1.0.1 tries the current indexes (cu132, cu130, cu128, cu126) and falls back to the latest CUDA build an index carries if the exact version is missing.
+
+If a model verified on the CPU: update the app to 1.0.1, open **Model Library**, and press **Re-verify** on that model — it will install the CUDA build of PyTorch and check the GPU again. If it still falls back to the CPU, update your NVIDIA driver (version 580 or newer for CUDA 13 builds) and press **Re-verify** once more.
+
 ## Tech stack
 
 | Layer | Technology |
