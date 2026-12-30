@@ -243,6 +243,12 @@ def install_env(settings, model, log, cancel=None):
     py = env_python(settings, model)
     mdir = model_dir(settings, model)
     settings.cache_dir.mkdir(parents=True, exist_ok=True)
+    if target.exists() and py.exists() and _is_link(py):
+        # Envs created by older versions link Scripts/python.exe to the
+        # managed Python junction; under Windows RedirectionGuard that path
+        # is unusable (os error 448). Recreate with a copied interpreter.
+        log("[env] Existing environment uses a linked Python; recreating it")
+        shutil.rmtree(target, ignore_errors=True)
     if target.exists() and not py.exists():
         shutil.rmtree(target, ignore_errors=True)
     if not py.exists():
