@@ -1,6 +1,6 @@
 #define MyAppName "JisAn StudioLab"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.1"
+  #define MyAppVersion "1.0.2"
 #endif
 
 [Setup]
@@ -13,6 +13,12 @@ DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
+; Inno Setup 6.7+ enables Windows RedirectionGuard, which the app launched
+; from Setup inherits; it then refuses to traverse the junctions uv creates
+; for managed Python ("untrusted mount point", os error 448) and model
+; installs fail. Keep it off so the post-install launch works like a
+; Start-menu launch.
+RedirectionGuard=no
 OutputDir=..\dist
 OutputBaseFilename=JisAnStudioLab-Setup-{#MyAppVersion}
 SetupIconFile=..\assets\icon.ico

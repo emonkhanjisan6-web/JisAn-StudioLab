@@ -152,6 +152,91 @@ def _cuda_state(py, env):
     return out.splitlines()[-1] if rc == 0 and out else f"torch import failed: {err[-300:]}"
 
 
+def _is_link(path):
+    """True for symlinks and Windows junctions (reparse points)."""
+    try:
+        return os.path.islink(path) or (hasattr(os.path, "isjunction") and os.path.isjunction(path))
+    except OSError:
+        return False
+
+
+def find_managed_python(python_dir, version):
+    """Concrete uv-managed interpreter for `version`, avoiding link dirs.
+
+    uv keeps e.g. ``cpython-3.12-windows-x86_64-none`` as a junction to the
+    concrete ``cpython-3.12.x-windows-x86_64-none`` folder. When the app was
+    launched from the installer, Windows RedirectionGuard can refuse to
+    traverse that junction ("untrusted mount point", os error 448), so the
+    concrete folder's python.exe is used directly whenever it exists.
+    """
+    python_dir = Path(python_dir)
+    if not python_dir.is_dir():
+        return None
+    candidates = []
+    for child in python_dir.glob(f"cpython-{version}.*-*"):
+        if _is_link(child):
+            continue
+        for exe_name in ("python.exe", "bin/python3", "bin/python"):
+            exe = child / exe_name
+            if exe.is_file():
+                candidates.append(exe)
+                break
+    return sorted(candidates)[-1] if candidates else None
+
+
+def remove_python_links(python_dir, log=None):
+    """Remove junction/symlink entries in uv's python dir (links only)."""
+    python_dir = Path(python_dir)
+    removed = []
+    if not python_dir.is_dir():
+        return removed
+    for child in python_dir.iterdir():
+        if _is_link(child):
+            try:
+                os.rmdir(child)  # junctions / dir symlinks
+            except OSError:
+                try:
+                    child.unlink()
+                except OSError:
+                    continue
+            removed.append(child.name)
+    if removed and log:
+        log("[env] Removed unusable Python link folder(s): " + ", ".join(removed))
+    return removed
+
+
+def _create_venv(settings, model, target, log, env, cancel=None):
+    python_dir = settings.cache_dir / "python"
+    concrete = find_managed_python(python_dir, model.python)
+    if concrete is not None:
+        # --copies: the venv gets a real python.exe, never a link.
+        return run_stream(
+            uv_base() + ["venv", "--copies", "--python", str(concrete), str(target)],
+            log, env, cancel=cancel,
+        )
+    rc = run_stream(uv_base() + ["venv", "--python", model.python, str(target)], log, env, cancel=cancel)
+    if rc == 0:
+        return rc
+    # Common Windows failure: os error 448 (untrusted mount point) when uv
+    # follows its own junction. Drop the links, install/find the concrete
+    # interpreter, and retry pointing straight at it.
+    log("[env] Environment creation failed; retrying without Python link folders")
+    if target.exists():
+        shutil.rmtree(target, ignore_errors=True)
+    remove_python_links(python_dir, log)
+    concrete = find_managed_python(python_dir, model.python)
+    if concrete is None:
+        run_stream(uv_base() + ["python", "install", model.python], log, env, cancel=cancel)
+        remove_python_links(python_dir, log)
+        concrete = find_managed_python(python_dir, model.python)
+    if concrete is None:
+        return rc
+    return run_stream(
+        uv_base() + ["venv", "--copies", "--python", str(concrete), str(target)],
+        log, env, cancel=cancel,
+    )
+
+
 def install_env(settings, model, log, cancel=None):
     env = uv_env(settings)
     target = env_dir(settings, model)
@@ -162,7 +247,7 @@ def install_env(settings, model, log, cancel=None):
         shutil.rmtree(target, ignore_errors=True)
     if not py.exists():
         log(f"[env] Creating Python {model.python} environment for {model.name}")
-        rc = run_stream(uv_base() + ["venv", "--python", model.python, str(target)], log, env, cancel=cancel)
+        rc = _create_venv(settings, model, target, log, env, cancel=cancel)
         if rc != 0:
             raise EnvError(f"Could not create a Python {model.python} environment (exit {rc})")
     base = uv_base() + ["pip", "install", "--python", str(py)]

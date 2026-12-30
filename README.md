@@ -86,6 +86,10 @@ Version 1.0.0 looked for CUDA builds of PyTorch on old download indexes (cu126/c
 
 If a model verified on the CPU: update the app to 1.0.1, open **Model Library**, and press **Re-verify** on that model — it will install the CUDA build of PyTorch and check the GPU again. If it still falls back to the CPU, update your NVIDIA driver (version 580 or newer for CUDA 13 builds) and press **Re-verify** once more.
 
+### Model install fix in 1.0.2 (os error 448)
+
+If model install failed with `Could not create a Python 3.12 environment (exit 2)` and `untrusted mount point (os error 448)`, Windows was refusing to follow the link folder uv creates for its managed Python — this happens when the app is launched straight from the installer. Version 1.0.2 fixes the installer and makes the app use the real Python folder directly (with an automatic retry). Workaround on older versions: fully close the app (including the tray icon), reopen it from the Start menu, then press **Install & Verify** / **Re-verify** again.
+
 ## Tech stack
 
 | Layer | Technology |
