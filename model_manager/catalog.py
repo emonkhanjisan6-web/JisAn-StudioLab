@@ -38,6 +38,8 @@ class ModelDef:
     voice_mode: str = ""
     supports_instruct: bool = False
     speakers: list = field(default_factory=list)
+    custom: bool = False
+    custom_type: str = ""
 
     @property
     def env_key(self):
@@ -49,13 +51,29 @@ class ModelDef:
         return ", ".join(names.get(x, x) for x in self.languages)
 
 
-def load_catalog():
-    raw = json.loads(CATALOG_FILE.read_text(encoding="utf-8"))
+def _to_model(item):
     allowed = {f.name for f in fields(ModelDef)}
+    return ModelDef(**{k: v for k, v in item.items() if k in allowed})
+
+
+def load_catalog(custom_path=None):
+    """Built-in catalog, plus user-added custom models when custom_path given."""
+    raw = json.loads(CATALOG_FILE.read_text(encoding="utf-8"))
     out = {}
     for item in raw["models"]:
-        m = ModelDef(**{k: v for k, v in item.items() if k in allowed})
+        m = _to_model(item)
         out[m.id] = m
+    if custom_path:
+        from model_manager.custom import load_custom_entries
+
+        for item in load_custom_entries(custom_path):
+            try:
+                m = _to_model(item)
+            except Exception:
+                continue
+            if m.id not in out:  # built-ins always win on id clash
+                m.custom = True
+                out[m.id] = m
     return out
 
 

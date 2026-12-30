@@ -8,7 +8,7 @@ from app.widgets.common import label, pill
 
 EXPANDED = 232
 COLLAPSED = 78
-NAV = (("Home", "home"), ("Studio", "studio"), ("Models", "models"), ("Voices", "mic"), ("Settings", "settings"))
+NAV = (("Home", "home"), ("Studio", "studio"), ("Models", "models"), ("Voices", "mic"), ("Notes", "text"), ("Settings", "settings"))
 
 
 class Sidebar(QWidget):

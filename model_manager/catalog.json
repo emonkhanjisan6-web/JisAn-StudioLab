@@ -557,63 +557,6 @@
    "notes": "Non-commercial license (CC-BY-NC 4.0): do not use the generated audio commercially. Type in Bengali script. Output is 16 kHz."
   },
   {
-   "id": "indic_parler_tts",
-   "name": "AI4Bharat Indic Parler-TTS (Bengali)",
-   "kind": "tts",
-   "languages": [
-    "bn"
-   ],
-   "repo": "ai4bharat/indic-parler-tts",
-   "revision": "main",
-   "allow_patterns": [
-    "config.json",
-    "generation_config.json",
-    "model.safetensors",
-    "preprocessor_config.json",
-    "special_tokens_map.json",
-    "tokenizer.json",
-    "tokenizer.model",
-    "tokenizer_config.json"
-   ],
-   "ignore_patterns": [
-    ".gitattributes"
-   ],
-   "description": "Natural Bengali voices (Arjun / Aditi) by AI4Bharat, controlled by a text description of the voice. GATED on Hugging Face: accept the model terms on its Hugging Face page and set your Hugging Face token in Settings before downloading.",
-   "license": "Apache-2.0",
-   "approx_size_gb": 3.8,
-   "vram_gb": 4.0,
-   "ram_gb": 8,
-   "dependencies": "parler-tts, transformers, PyTorch",
-   "python": "3.12",
-   "torch": true,
-   "packages": [
-    "parler-tts",
-    "transformers",
-    "torch",
-    "soundfile"
-   ],
-   "no_deps_packages": [],
-   "requirements_file": "",
-   "worker": "indic_parler_worker.py",
-   "supports_cloning": false,
-   "needs_reference": false,
-   "default_voice": "",
-   "params": [],
-   "notes": "Gated model: download fails until you accept the terms at huggingface.co/ai4bharat/indic-parler-tts and save your Hugging Face token in Settings. Pick Arjun or Aditi, and optionally describe the voice (pace, tone) in the instruction box. First load also fetches the small google/flan-t5-large tokenizer.",
-   "voice_mode": "speakers",
-   "supports_instruct": true,
-   "speakers": [
-    [
-     "Arjun",
-     "Bengali male voice"
-    ],
-    [
-     "Aditi",
-     "Bengali female voice"
-    ]
-   ]
-  },
-  {
    "id": "piper_bn_bd",
    "name": "Piper Bengali (bn_BD, 16 voices)",
    "kind": "tts",
@@ -718,49 +661,6 @@
      "Bangladeshi Bengali voice 16"
     ]
    ]
-  },
-  {
-   "id": "indicf5_bn",
-   "name": "AI4Bharat IndicF5 (Bengali voice cloning)",
-   "kind": "tts",
-   "languages": [
-    "bn"
-   ],
-   "repo": "ai4bharat/IndicF5",
-   "revision": "main",
-   "allow_patterns": [
-    "config.json",
-    "model.py",
-    "model.safetensors",
-    "checkpoints/vocab.txt",
-    "f5_tts/**/*.py"
-   ],
-   "ignore_patterns": [
-    ".gitattributes"
-   ],
-   "description": "Free Bengali voice cloning by AI4Bharat (IndicF5). Clone your voice from a 5-15 second recording plus its exact transcript. GATED on Hugging Face: accept the model terms on its Hugging Face page and set your Hugging Face token in Settings before downloading.",
-   "license": "MIT (weights; only clone voices you have permission for)",
-   "approx_size_gb": 1.4,
-   "vram_gb": 4.0,
-   "ram_gb": 8,
-   "dependencies": "IndicF5 (f5_tts), transformers, PyTorch",
-   "python": "3.12",
-   "torch": true,
-   "packages": [
-    "git+https://github.com/ai4bharat/IndicF5.git",
-    "transformers",
-    "torch",
-    "torchaudio",
-    "soundfile"
-   ],
-   "no_deps_packages": [],
-   "requirements_file": "",
-   "worker": "indicf5_worker.py",
-   "supports_cloning": true,
-   "needs_reference": true,
-   "default_voice": "",
-   "params": [],
-   "notes": "Gated model: download fails until you accept the terms at huggingface.co/ai4bharat/IndicF5 and save your Hugging Face token in Settings. The reference voice MUST have its exact transcript (edit the voice to add it). Only clone voices you have explicit permission for."
   },
   {
    "id": "whisper_tiny_en",

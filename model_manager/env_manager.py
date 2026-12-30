@@ -205,36 +205,52 @@ def remove_python_links(python_dir, log=None):
     return removed
 
 
+def venv_attempts(version, target, concrete=None):
+    """Ordered `uv venv` argument lists to try (without the uv executable).
+
+    NOTE: the bundled uv's `venv` command has no `--copies` flag (that is a
+    `python -m venv` flag) — passing it fails with "unexpected argument
+    '--copies' found". Only flags uv actually supports are used here:
+    `uv venv --python <version-or-path> <path>`.
+    """
+    attempts = []
+    if concrete is not None:
+        # Pointing at the concrete interpreter avoids uv's junction folder
+        # (os error 448 under Windows RedirectionGuard).
+        attempts.append(["venv", "--python", str(concrete), str(target)])
+    attempts.append(["venv", "--python", str(version), str(target)])
+    return attempts
+
+
+def _try_venv_attempts(attempts, target, log, env, cancel=None):
+    rc = 2
+    for args in attempts:
+        if target.exists():
+            shutil.rmtree(target, ignore_errors=True)
+        rc = run_stream(uv_base() + args, log, env, cancel=cancel)
+        if rc == 0:
+            return 0
+        log(f"[env] uv venv failed (exit {rc}); trying the next way")
+    return rc
+
+
 def _create_venv(settings, model, target, log, env, cancel=None):
     python_dir = settings.cache_dir / "python"
     concrete = find_managed_python(python_dir, model.python)
-    if concrete is not None:
-        # --copies: the venv gets a real python.exe, never a link.
-        return run_stream(
-            uv_base() + ["venv", "--copies", "--python", str(concrete), str(target)],
-            log, env, cancel=cancel,
-        )
-    rc = run_stream(uv_base() + ["venv", "--python", model.python, str(target)], log, env, cancel=cancel)
+    rc = _try_venv_attempts(venv_attempts(model.python, target, concrete), target, log, env, cancel)
     if rc == 0:
-        return rc
-    # Common Windows failure: os error 448 (untrusted mount point) when uv
-    # follows its own junction. Drop the links, install/find the concrete
-    # interpreter, and retry pointing straight at it.
+        return 0
+    # Still failing (e.g. os error 448, untrusted mount point, when uv
+    # follows its own junction). Drop the links, install/find the concrete
+    # interpreter, and retry both forms again.
     log("[env] Environment creation failed; retrying without Python link folders")
-    if target.exists():
-        shutil.rmtree(target, ignore_errors=True)
     remove_python_links(python_dir, log)
     concrete = find_managed_python(python_dir, model.python)
     if concrete is None:
         run_stream(uv_base() + ["python", "install", model.python], log, env, cancel=cancel)
         remove_python_links(python_dir, log)
         concrete = find_managed_python(python_dir, model.python)
-    if concrete is None:
-        return rc
-    return run_stream(
-        uv_base() + ["venv", "--copies", "--python", str(concrete), str(target)],
-        log, env, cancel=cancel,
-    )
+    return _try_venv_attempts(venv_attempts(model.python, target, concrete), target, log, env, cancel)
 
 
 def install_env(settings, model, log, cancel=None):

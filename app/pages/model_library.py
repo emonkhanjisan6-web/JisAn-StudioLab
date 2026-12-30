@@ -3,9 +3,16 @@ import os
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFileDialog,
+    QFormLayout,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QMessageBox,
     QPlainTextEdit,
     QProgressBar,
@@ -20,7 +27,9 @@ from app.theme import set_state
 from app.widgets.common import Segmented, chip, icon_bubble, icon_button, label, pill
 
 from app.threads import InstallThread
+from model_manager import custom as custom_models
 from model_manager import env_manager
+from model_manager.catalog import _to_model
 from model_manager.status import (
     DOWNLOADED,
     DOWNLOADING,
@@ -36,6 +45,87 @@ from model_manager.status import (
 from system.sysinfo import fmt_bytes, gpu_info
 
 STATE_FOR = {NOT_DOWNLOADED: "", DOWNLOADING: "busy", PAUSED: "paused", DOWNLOADED: "verify", VERIFYING: "verify", READY: "ready", ERROR: "error"}
+
+
+class AddCustomModelDialog(QDialog):
+    """Add a model by Hugging Face repo ID or from a local folder."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Add custom model")
+        self.resize(560, 460)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(22, 22, 22, 18)
+        lay.setSpacing(12)
+        lay.addWidget(label("Add custom model / Nije model add koro", "h2"))
+        hint = label(
+            "Hugging Face theke model add koro (repo ID dao), ba computer e download kora "
+            "model folder select koro. Model ta obosshoi select kora type er hote hobe. "
+            "Gated model (terms accept lage) download hobe na. License model page e dekhe nio — "
+            "non-commercial model monetized kaj e use kora jabe na. Details: Notes page.",
+            "dim", True,
+        )
+        lay.addWidget(hint)
+        form = QFormLayout()
+        self.source = QComboBox()
+        self.source.addItem("Hugging Face repo ID", "hf")
+        self.source.addItem("Local folder (already downloaded)", "local")
+        form.addRow("Source", self.source)
+        self.repo = QLineEdit()
+        self.repo.setPlaceholderText("facebook/mms-tts-ben")
+        form.addRow("Repo ID", self.repo)
+        folder_row = QHBoxLayout()
+        self.folder = QLineEdit()
+        self.folder.setPlaceholderText("Model folder er path")
+        btn_browse = QPushButton("Browse...")
+        btn_browse.clicked.connect(self._browse)
+        folder_row.addWidget(self.folder, 1)
+        folder_row.addWidget(btn_browse)
+        form.addRow("Folder", folder_row)
+        self.name = QLineEdit()
+        self.name.setPlaceholderText("Jemon: Amar Bangla Voice")
+        form.addRow("Name", self.name)
+        self.type_box = QComboBox()
+        for key, t in custom_models.CUSTOM_TYPES.items():
+            self.type_box.addItem(t["label"], key)
+        form.addRow("Model type", self.type_box)
+        self.lang_box = QComboBox()
+        self.lang_box.addItem("Bangla", "bn")
+        self.lang_box.addItem("English", "en")
+        form.addRow("Language", self.lang_box)
+        self.license_box = QLineEdit()
+        self.license_box.setPlaceholderText("Jemon: MIT / Apache-2.0 / CC-BY-NC (model page dekho)")
+        form.addRow("License", self.license_box)
+        lay.addLayout(form)
+        self.source.currentIndexChanged.connect(self._sync_source)
+        self._sync_source()
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        lay.addWidget(buttons)
+
+    def _sync_source(self):
+        is_hf = self.source.currentData() == "hf"
+        self.repo.setEnabled(is_hf)
+        self.folder.setEnabled(not is_hf)
+
+    def _browse(self):
+        path = QFileDialog.getExistingDirectory(self, "Choose the downloaded model folder", "")
+        if path:
+            self.folder.setText(path)
+            if not self.name.text().strip():
+                self.name.setText(os.path.basename(path.rstrip("/\\")))
+
+    def values(self):
+        return {
+            "source": self.source.currentData(),
+            "repo": self.repo.text().strip(),
+            "folder": self.folder.text().strip(),
+            "name": self.name.text().strip(),
+            "type": self.type_box.currentData(),
+            "language": self.lang_box.currentData(),
+            "license": self.license_box.text().strip(),
+        }
 
 
 class ModelCard(QFrame):
@@ -62,6 +152,8 @@ class ModelCard(QFrame):
             chips.addWidget(chip("Voice cloning"))
         if model.builtin_voices:
             chips.addWidget(chip("Built-in voices"))
+        if getattr(model, "custom", False):
+            chips.addWidget(chip("Custom"))
         chips.addStretch(1)
         col.addLayout(chips)
         top.addLayout(col, 1)
@@ -138,6 +230,9 @@ class ModelLibraryPage(QWidget):
         col.addWidget(label("Model Library", "title"))
         col.addWidget(label("Download once, generate locally. Every model runs in its own isolated environment.", "subtitle"))
         headrow.addLayout(col, 1)
+        self.btn_add_custom = icon_button("plus", "Add custom model", "Hugging Face repo ba local folder theke model add koro", "accent")
+        self.btn_add_custom.clicked.connect(self.add_custom_model)
+        headrow.addWidget(self.btn_add_custom)
         self.filter = Segmented([("All", "all"), ("Voice", "tts"), ("Subtitles", "asr"), ("Ready", "ready")])
         self.filter.changed.connect(self.apply_filter)
         headrow.addWidget(self.filter)
@@ -167,6 +262,46 @@ class ModelLibraryPage(QWidget):
         self.log_view.setPlaceholderText('Installation log')
         outer.addWidget(self.log_view)
         self.refresh_all()
+
+    def add_custom_model(self):
+        dlg = AddCustomModelDialog(self)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        v = dlg.values()
+        try:
+            if v["source"] == "hf":
+                if not v["repo"]:
+                    raise custom_models.CustomModelError("Repo ID dao / enter the Hugging Face repo ID.")
+                entry = custom_models.build_entry(v["name"] or v["repo"].split("/")[-1], v["type"], v["language"], repo=v["repo"], license_text=v["license"])
+                custom_models.add_custom_entry(self.settings, self.catalog, entry)
+            else:
+                if not v["folder"]:
+                    raise custom_models.CustomModelError("Model folder select koro / choose the model folder.")
+                entry = custom_models.build_entry(v["name"], v["type"], v["language"], license_text=v["license"])
+                if entry["id"] in self.catalog:
+                    raise custom_models.CustomModelError(f"'{entry['name']}' already exists in the library.")
+                QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+                try:
+                    custom_models.import_local_folder(self.settings, entry, v["folder"])
+                finally:
+                    QApplication.restoreOverrideCursor()
+                custom_models.add_custom_entry(self.settings, self.catalog, entry)
+        except custom_models.CustomModelError as e:
+            QMessageBox.warning(self, "Model add kora gelo na", str(e))
+            return
+        except Exception as e:
+            QMessageBox.critical(self, "Model add kora gelo na", f"{type(e).__name__}: {e}")
+            return
+        model = _to_model(entry)
+        model.custom = True
+        self.catalog[model.id] = model
+        card = ModelCard(model, self)
+        self.cards[model.id] = card
+        self.cards_layout.insertWidget(self.cards_layout.count() - 1, card)
+        self.append_log(f"[{model.id}] Custom model added. Ekhon Download / Install & Verify dao.")
+        self.refresh(model)
+        self.apply_filter()
+        self.status_changed.emit()
 
     def apply_filter(self, value=None):
         value = value or self.filter.value()
@@ -325,6 +460,16 @@ class ModelLibraryPage(QWidget):
         if clicked is b_all:
             env_manager.delete_model_files(self.settings, model)
             removed = env_manager.delete_env(self.settings, model, self.catalog)
+            if getattr(model, "custom", False):
+                custom_models.remove_custom_entry(self.settings, model.id)
+                self.catalog.pop(model.id, None)
+                card = self.cards.pop(model.id, None)
+                if card is not None:
+                    self.cards_layout.removeWidget(card)
+                    card.deleteLater()
+                self.errors.pop(model.id, None)
+                self.status_changed.emit()
+                return
         elif clicked is b_env:
             removed = env_manager.delete_env(self.settings, model, self.catalog)
         else:

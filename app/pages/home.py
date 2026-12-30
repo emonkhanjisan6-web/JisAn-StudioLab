@@ -120,7 +120,8 @@ class HomePage(QWidget):
             ("studio", "Studio", "Write, voice and subtitle a full script.", 1),
             ("models", "Model Library", "Download and manage voice and speech models.", 2),
             ("mic", "Voice Library", "Keep reference voices for cloning.", 3),
-            ("settings", "Settings", "Storage, CPU or GPU, output defaults.", 4),
+            ("text", "Notes / Niyom", "Model download, add kora ar license er niyom.", 4),
+            ("settings", "Settings", "Storage, CPU or GPU, output defaults.", 5),
         ]
         for ic, t, d, idx in data:
             tile = Tile(ic, t, d)

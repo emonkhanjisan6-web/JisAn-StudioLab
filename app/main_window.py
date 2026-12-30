@@ -6,6 +6,7 @@ from app import branding, icons, theme
 from app.notify import Notifier
 from app.pages.home import HomePage
 from app.pages.model_library import ModelLibraryPage
+from app.pages.notes import NotesPage
 from app.pages.settings_page import SettingsPage
 from app.pages.studio import StudioPage
 from app.pages.voice_library import VoiceLibraryPage
@@ -43,8 +44,9 @@ class MainWindow(QMainWindow):
         self.studio = StudioPage(settings, catalog)
         self.models = ModelLibraryPage(settings, catalog)
         self.voices = VoiceLibraryPage(settings, catalog)
+        self.notes = NotesPage()
         self.settings_page = SettingsPage(settings)
-        for page in (self.home, self.studio, self.models, self.voices, self.settings_page):
+        for page in (self.home, self.studio, self.models, self.voices, self.notes, self.settings_page):
             wrapper = QWidget()
             wl = QVBoxLayout(wrapper)
             wl.setContentsMargins(28, 24, 28, 22)
@@ -115,7 +117,7 @@ class MainWindow(QMainWindow):
             self.studio.refresh_models()
         elif row == 2:
             self.models.refresh_all()
-        elif row == 4:
+        elif row == 5:
             self.settings_page.refresh_swatches()
         self.update_sysinfo()
 

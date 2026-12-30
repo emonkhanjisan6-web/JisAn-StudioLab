@@ -14,6 +14,7 @@ from app import branding
 from app.main_window import MainWindow
 from app.theme import apply_theme
 from model_manager.catalog import load_catalog
+from model_manager.custom import custom_file
 from system.logs import get_logger, setup_logging
 from system.settings import Settings
 
@@ -45,7 +46,7 @@ def selftest():
     settings.ensure_dirs()
     settings.save = lambda: None
     check("theme", lambda: apply_theme(app, "jisan_teal") or "applied")
-    catalog = load_catalog()
+    catalog = load_catalog(custom_file(settings))
     check("model catalog", lambda: f"{len(catalog)} models")
 
     def workers():
@@ -136,7 +137,7 @@ def main():
     if branding.ICON.exists():
         app.setWindowIcon(QIcon(str(branding.ICON)))
     apply_theme(app, settings.get('theme'))
-    catalog = load_catalog()
+    catalog = load_catalog(custom_file(settings))
     win = MainWindow(settings, catalog)
     win.show()
     code = app.exec()
