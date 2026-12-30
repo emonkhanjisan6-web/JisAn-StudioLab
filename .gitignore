@@ -11,3 +11,10 @@ logs/
 dist/
 build/
 *.zip
+.env
+.env.*
+*.pem
+*.key
+*.p12
+secrets.*
+settings.json
