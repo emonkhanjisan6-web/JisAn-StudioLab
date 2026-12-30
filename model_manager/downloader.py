@@ -117,7 +117,7 @@ class Downloader:
         self.progress_cb = progress_cb or (lambda d: None)
         self.log = log_cb or (lambda s: None)
         self.session = requests.Session()
-        self.session.headers["User-Agent"] = "LocalVoiceStudio/1.0"
+        self.session.headers["User-Agent"] = "JisAnStudioLab/1.0"
         if token:
             self.session.headers["Authorization"] = f"Bearer {token}"
         self._done_bytes = 0

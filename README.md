@@ -53,7 +53,7 @@ Download the latest build from the **Releases** page of this repository:
 - `JisAnStudioLab-Setup-<version>.exe` installs JisAn StudioLab like normal Windows software (Start menu entry, optional desktop shortcut, uninstaller). No administrator rights are needed.
 - `JisAnStudioLab-<version>-portable-win64.zip` is the same app without installing: extract it and run `JisAnStudioLab.exe`.
 
-You do not need Python or `setup.bat` for the EXE. Models are still downloaded from the Model Library the first time you need them, and each model installs its own Python environment on first use (this needs an internet connection once). Your data stays in `D:\ShadowLab` (kept for compatibility, or the folder you choose in Settings), so switching to JisAn StudioLab never deletes your models, voices or outputs.
+You do not need Python or `setup.bat` for the EXE. Models are still downloaded from the Model Library the first time you need them, and each model installs its own Python environment on first use (this needs an internet connection once). Your data stays in `D:\JisAnStudioLab` (or the folder you choose in Settings). An old `D:\ShadowLab` / `D:\LocalVoiceStudio` folder is renamed automatically on first run, so updating never deletes your models, voices or outputs.
 
 Windows SmartScreen may say "Windows protected your PC" because the app is not signed with a paid code-signing certificate. Press **More info**, then **Run anyway**.
 
@@ -85,6 +85,10 @@ To use the GPU again later, set Device back to **Auto**, then press **Repair / R
 Version 1.0.0 looked for CUDA builds of PyTorch on old download indexes (cu126/cu128/cu124) where current PyTorch versions have no CUDA build, so models could verify as **Ready** but silently run on the CPU (`torch ...+cpu`, `cuda_available: False`) even with a good NVIDIA GPU. Version 1.0.1 tries the current indexes (cu132, cu130, cu128, cu126) and falls back to the latest CUDA build an index carries if the exact version is missing.
 
 If a model verified on the CPU: update the app to 1.0.1, open **Model Library**, and press **Re-verify** on that model — it will install the CUDA build of PyTorch and check the GPU again. If it still falls back to the CPU, update your NVIDIA driver (version 580 or newer for CUDA 13 builds) and press **Re-verify** once more.
+
+### What's new in 1.0.5
+
+All recent fixes in one version: the `uv venv --copies` error that broke model environment creation is fixed; gated models that cannot download without Hugging Face terms/token were removed; **Models → Add custom model** lets you add your own model (Hugging Face repo ID or a local folder); an in-app **Notes / Niyom** page explains where to download models and all the rules; and the data/config folders are now named **JisAnStudioLab** (`D:\JisAnStudioLab`) — an old `D:\ShadowLab` folder is renamed automatically on first run, keeping your models, voices and outputs. If the folder is locked and cannot be renamed, the app keeps using the old folder and Settings offers a rename button.
 
 ### Model install fix in 1.0.2 (os error 448)
 
@@ -132,10 +136,10 @@ JisAnStudioLab/
   tests/               automated tests (use fake models, no GPU needed)
 ```
 
-Your data lives outside the app folder, by default in `D:\ShadowLab\` (falls back to a `data` folder next to the app if there is no D: drive; an existing `D:\LocalVoiceStudio` folder from an early test build is kept and can be renamed in Settings):
+Your data lives outside the app folder, by default in `D:\JisAnStudioLab\` (falls back to a `data` folder next to the app if there is no D: drive; an existing `D:\ShadowLab` or `D:\LocalVoiceStudio` folder from older versions is renamed to `D:\JisAnStudioLab` automatically, keeping all models and voices):
 
 ```
-D:\ShadowLab\
+D:\JisAnStudioLab\
   Models\<model-id>\   downloaded model files
   Envs\<model-id>\     that model's private Python environment
   Voices\<voice-id>\   reference voices (reference.wav + voice.json)

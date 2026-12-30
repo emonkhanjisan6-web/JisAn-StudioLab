@@ -2,15 +2,16 @@ import json
 import os
 from pathlib import Path
 
-from system.frozen import bundle_dir, is_frozen, user_data_dir, user_local_dir
+from system.frozen import _has_files, _remove_empty_dirs, bundle_dir, is_frozen, user_data_dir, user_local_dir
 
 APP_DIR = bundle_dir()
 CONFIG_DIR = user_data_dir() if is_frozen() else APP_DIR / "config"
 SETTINGS_FILE = CONFIG_DIR / "settings.json"
 
 
-APP_FOLDER = "ShadowLab"
-LEGACY_FOLDER = "LocalVoiceStudio"
+APP_FOLDER = "JisAnStudioLab"
+LEGACY_FOLDERS = ("ShadowLab", "LocalVoiceStudio")
+LEGACY_FOLDER = LEGACY_FOLDERS[0]
 
 
 def _base_drive():
@@ -20,10 +21,83 @@ def _base_drive():
 
 
 def legacy_root():
+    """An old-named data folder on the base drive that still needs renaming."""
     base = _base_drive()
-    if base is not None and (base / LEGACY_FOLDER).exists() and not (base / APP_FOLDER).exists():
-        return base / LEGACY_FOLDER
+    if base is None:
+        return None
+    if (base / APP_FOLDER).exists() and _has_files(base / APP_FOLDER):
+        return None
+    for name in LEGACY_FOLDERS:
+        if (base / name).exists():
+            return base / name
     return None
+
+
+def _patch_pyvenv_cfg(envs_dir, old_root, new_root):
+    if not envs_dir.exists():
+        return
+    pairs = [
+        (str(old_root).replace("/", "\\"), str(new_root).replace("/", "\\")),
+        (str(old_root).replace("\\", "/"), str(new_root).replace("\\", "/")),
+    ]
+    for cfg in envs_dir.glob("*/pyvenv.cfg"):
+        try:
+            text = cfg.read_text(encoding="utf-8", errors="replace")
+            new = text
+            for a, b in pairs:
+                new = new.replace(a, b)
+            if new != text:
+                cfg.write_text(new, encoding="utf-8")
+        except Exception:
+            pass
+
+
+def _remap_inside(data, old, new):
+    for key in ("models_dir", "outputs_dir", "exports_dir"):
+        v = data.get(key) or ""
+        if v:
+            try:
+                rel = Path(v).relative_to(old)
+            except ValueError:
+                continue
+            data[key] = str(new / rel)
+
+
+def migrate_data_root(data):
+    """Rename a legacy-named data_root (ShadowLab/LocalVoiceStudio) to
+    JisAnStudioLab in place in the settings dict. Returns True if changed.
+
+    Never loses data: if the rename fails (locked folder) the old path is
+    kept; if both folders exist, the new one is used only when it already
+    contains files, otherwise the empty new folder is removed and the old
+    one renamed over it.
+    """
+    root_value = data.get("data_root") or ""
+    if not root_value:
+        return False
+    old = Path(root_value)
+    if old.name not in LEGACY_FOLDERS:
+        return False
+    new = old.parent / APP_FOLDER
+    if not old.exists():
+        # Nothing to move; just point at the correctly named folder.
+        data["data_root"] = str(new)
+        _remap_inside(data, old, new)
+        return True
+    if new.exists() and _has_files(new):
+        data["data_root"] = str(new)
+        _remap_inside(data, old, new)
+        return True
+    if new.exists() and not _remove_empty_dirs(new):
+        return False
+    try:
+        old.rename(new)
+    except Exception:
+        return False
+    _patch_pyvenv_cfg(new / "Envs", old, new)
+    data["data_root"] = str(new)
+    _remap_inside(data, old, new)
+    return True
 
 
 def _default_root():
@@ -80,6 +154,11 @@ class Settings:
                 pass
         if not self.data.get("data_root"):
             self.data["data_root"] = _default_root()
+        if migrate_data_root(self.data):
+            try:
+                self.save()
+            except Exception:
+                pass
         self.ensure_dirs()
 
     def save(self):

@@ -152,9 +152,9 @@ class SettingsPage(QWidget):
         c1.body.addWidget(label("Changing the model folder does not move existing downloads. Move them yourself first, then change the path.", "dim", True))
         lay.addWidget(c1)
         if legacy_root() is not None:
-            cl = Card("Data folder name", "Your data is still in the old LocalVoiceStudio folder", "folder")
-            cl.body.addWidget(label("The data folder is still called ShadowLab, so your downloaded models and voices are kept when you switch to JisAn StudioLab. You can rename your existing folder in one step, your downloaded models are kept. If a model environment does not start afterwards, nothing is changed.", "dim", True))
-            self.btn_migrate = icon_button("folder", "Rename to ShadowLab", object_name="ghost")
+            cl = Card("Data folder name", "Your data is still in an old-named folder", "folder")
+            cl.body.addWidget(label("Your data folder still has an old name (ShadowLab or LocalVoiceStudio). Rename it to JisAnStudioLab in one step — your downloaded models and voices are kept. If a model environment does not start afterwards, nothing is changed.", "dim", True))
+            self.btn_migrate = icon_button("folder", "Rename to JisAnStudioLab", object_name="ghost")
             self.btn_migrate.clicked.connect(self.migrate)
             cl.body.addWidget(self.btn_migrate, 0, Qt.AlignmentFlag.AlignLeft)
             lay.addWidget(cl)
@@ -265,7 +265,7 @@ class SettingsPage(QWidget):
             sw.set_selected(name == theme.theme_name())
 
     def migrate(self):
-        ok = QMessageBox.question(self, "Rename data folder", "Rename the old LocalVoiceStudio folder to ShadowLab now? Close any running work first.") == QMessageBox.StandardButton.Yes
+        ok = QMessageBox.question(self, "Rename data folder", "Rename the old data folder to JisAnStudioLab now? Close any running work first.") == QMessageBox.StandardButton.Yes
         if not ok:
             return
         done, msg = migrate_legacy(self.settings)

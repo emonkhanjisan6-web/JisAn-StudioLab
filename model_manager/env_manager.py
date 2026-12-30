@@ -74,7 +74,7 @@ def uv_base():
     if is_frozen():
         exe = bundled_uv()
         if exe is None:
-            raise EnvError("The bundled uv tool was not found. Please reinstall ShadowLab.")
+            raise EnvError("The bundled uv tool was not found. Please reinstall JisAn StudioLab.")
         return [str(exe)]
     return [_console_python(), "-m", "uv"]
 

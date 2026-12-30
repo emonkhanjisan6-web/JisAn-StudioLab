@@ -7,9 +7,12 @@ echo ===== JisAn StudioLab : one-time setup =====
 echo.
 where python >nul 2>nul
 if errorlevel 1 goto nopython
-set "DATA_ROOT=D:\ShadowLab"
+set "DATA_ROOT=D:\JisAnStudioLab"
 if not exist D:\ set "DATA_ROOT=%~dp0data"
-if exist "D:\LocalVoiceStudio" if not exist "D:\ShadowLab" set "DATA_ROOT=D:\LocalVoiceStudio"
+if exist "D:\ShadowLab" if not exist "D:\JisAnStudioLab" ren "D:\ShadowLab" "JisAnStudioLab"
+if exist "D:\LocalVoiceStudio" if not exist "D:\JisAnStudioLab" ren "D:\LocalVoiceStudio" "JisAnStudioLab"
+if exist "D:\ShadowLab" if not exist "D:\JisAnStudioLab" set "DATA_ROOT=D:\ShadowLab"
+if exist "D:\LocalVoiceStudio" if not exist "D:\JisAnStudioLab" set "DATA_ROOT=D:\LocalVoiceStudio"
 set "UV_CACHE_DIR=%DATA_ROOT%\Cache\uv"
 set "UV_PYTHON_INSTALL_DIR=%DATA_ROOT%\Cache\python"
 set "UV_LINK_MODE=copy"

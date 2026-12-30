@@ -21,7 +21,7 @@ def run():
         assert frozen.bundle_dir() == tmp
         assert uv_base() == [str(tmp / exe)]
         os.environ["APPDATA"] = str(tmp / "appdata")
-        assert frozen.user_data_dir() == tmp / "appdata" / "ShadowLab"
+        assert frozen.user_data_dir() == tmp / "appdata" / "JisAnStudioLab"
     finally:
         del sys.frozen
         del sys._MEIPASS

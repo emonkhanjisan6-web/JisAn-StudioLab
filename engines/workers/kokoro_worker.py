@@ -79,7 +79,7 @@ def check(req, emit):
     set_voice({"ref_audio": None}, emit)
     out = os.path.join(tempfile.gettempdir(), "shadowlab_kokoro_check.wav")
     emit(message="Running a short test phrase (the first run prepares the English language helper)")
-    _synth_text("Hello from ShadowLab.", out)
+    _synth_text("Hello from JisAn StudioLab.", out)
     if os.path.exists(out):
         os.remove(out)
     unload()

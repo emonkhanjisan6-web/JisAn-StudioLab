@@ -51,12 +51,12 @@ VOICE CLONE NIYOM / VOICE CLONING RULES
 PROBLEM HOILE / IF SOMETHING FAILS
 • "Could not create a Python environment" / error 448: app pura close kore (tray theke Quit) Start menu theke khulo, tarpor Install & Verify dao.
 • Model CPU te cholle (slow): update er por Models page e Re-verify dao, GPU te cholbe. Tao na hoile NVIDIA driver update koro (580+).
-• D:\\ShadowLab folder delete koiro na — model, voice, output shob okhane thake. App update korle egula muche na.
+• D:\\JisAnStudioLab folder delete koiro na — model, voice, output shob okhane thake. App update korle egula muche na.
 • Internet chara prothom download/install hobe na; ekbar Ready hoile offline chole.
 • Disk e jayga rakho: boro model 2–5 GB kore jayga ney.
 
 ENGLISH SUMMARY
-Download models from the Models page, or add your own with "Add custom model" (Hugging Face repo ID or a local folder) — it must match a supported type (MMS/VITS, Piper, faster-whisper). Gated models cannot download. Always check the model license: non-commercial models must not be used in monetized work. Type Bengali script for Bangla models. Clone only voices you have permission for, with a clean 5–15 second reference. After updating the app, press Re-verify on models. Never delete the D:\\ShadowLab data folder.
+Download models from the Models page, or add your own with "Add custom model" (Hugging Face repo ID or a local folder) — it must match a supported type (MMS/VITS, Piper, faster-whisper). Gated models cannot download. Always check the model license: non-commercial models must not be used in monetized work. Type Bengali script for Bangla models. Clone only voices you have permission for, with a clean 5–15 second reference. After updating the app, press Re-verify on models. Never delete the D:\\JisAnStudioLab data folder.
 """
 
 
