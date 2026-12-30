@@ -20,7 +20,7 @@ from app.widgets.player import AudioPlayer
 from app.widgets.voice_dialog import VoiceDialog
 from voice_library.store import VoiceStore
 
-AUDIO_EXTS = {".wav", ".mp3", ".m4a", ".flac", ".ogg"}
+AUDIO_EXTS = {".wav", ".mp3", ".m4a", ".flac", ".ogg", ".opus", ".aac"}
 
 
 class VoiceLibraryPage(QWidget):
@@ -58,6 +58,7 @@ class VoiceLibraryPage(QWidget):
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.verticalHeader().setVisible(False)
         self.table.verticalHeader().setDefaultSectionSize(44)
+        self.table.setAcceptDrops(False)  # drops fall through to the page handler
         card.body.addWidget(self.table, 1)
         row = QHBoxLayout()
         row.setSpacing(8)
@@ -108,8 +109,11 @@ class VoiceLibraryPage(QWidget):
 
     def import_voice(self, path):
         if not path:
-            path, _ = QFileDialog.getOpenFileName(self, "Select reference audio", "", "Audio (*.wav *.mp3 *.m4a *.flac *.ogg)")
+            path, _ = QFileDialog.getOpenFileName(self, "Select reference audio", str(Path.home()), "Audio (*.wav *.mp3 *.m4a *.flac *.ogg *.opus *.aac);;All files (*)")
         if not path:
+            return
+        if not Path(path).is_file() or Path(path).suffix.lower() not in AUDIO_EXTS:
+            QMessageBox.warning(self, "Import failed", "Please choose an audio file (WAV, MP3, M4A, FLAC, OGG, OPUS or AAC). WAV works best.")
             return
         dlg = VoiceDialog(self.catalog, name=Path(path).stem, parent=self)
         if dlg.exec() != QDialog.DialogCode.Accepted:

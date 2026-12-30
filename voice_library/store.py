@@ -41,13 +41,19 @@ class VoiceStore:
         return None
 
     def import_audio(self, source, name, models, ref_text=""):
+        if not Path(source).is_file():
+            raise FileNotFoundError(f"Audio file not found: {source}")
         voice_id = uuid.uuid4().hex[:10]
         d = self.root / voice_id
         d.mkdir(parents=True, exist_ok=True)
-        original = d / ("original" + Path(source).suffix.lower())
-        shutil.copy2(source, original)
-        wav = d / "reference.wav"
-        convert_to_wav(str(original), str(wav), sample_rate=24000, mono=True)
+        try:
+            original = d / ("original" + Path(source).suffix.lower())
+            shutil.copy2(source, original)
+            wav = d / "reference.wav"
+            convert_to_wav(str(original), str(wav), sample_rate=24000, mono=True)
+        except Exception:
+            shutil.rmtree(d, ignore_errors=True)  # no half-added voice folders
+            raise
         data = {
             "id": voice_id,
             "name": name,

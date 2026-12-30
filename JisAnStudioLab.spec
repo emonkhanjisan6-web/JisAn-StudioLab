@@ -15,6 +15,14 @@ datas = [
 datas += collect_data_files("imageio_ffmpeg")
 
 binaries = [(str(uv_bin), ".")]
+try:
+    import imageio_ffmpeg
+
+    _ffmpeg = Path(imageio_ffmpeg.get_ffmpeg_exe())
+    if _ffmpeg.exists():
+        binaries.append((str(_ffmpeg), "imageio_ffmpeg/binaries"))
+except Exception:
+    pass
 
 hiddenimports = []
 hiddenimports += collect_submodules("PySide6.QtSvg")

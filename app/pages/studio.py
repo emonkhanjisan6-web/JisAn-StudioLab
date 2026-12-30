@@ -67,11 +67,14 @@ PRESETS = {
 
 class VoiceDrop(QFrame):
     file_dropped = Signal(str)
+    clicked = Signal()
 
     def __init__(self):
         super().__init__()
         self.setObjectName("dropZone")
         self.setAcceptDrops(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip("Click to choose a recording, or drop one here")
         lay = QHBoxLayout(self)
         lay.setContentsMargins(14, 12, 14, 12)
         ic = QLabel()
@@ -80,8 +83,19 @@ class VoiceDrop(QFrame):
         col = QVBoxLayout()
         col.setSpacing(0)
         col.addWidget(label("Clone your own voice", "h2"))
-        col.addWidget(label("Drop a clean 5 to 15 second recording here, or press Add voice", "dim", True))
+        col.addWidget(label("Click here or drop a clean 5 to 15 second recording", "dim", True))
         lay.addLayout(col, 1)
+        # Child labels must not swallow clicks or drag/drop: without this the
+        # drop only works on the thin frame border around the text.
+        for child in self.findChildren(QWidget):
+            child.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit()
+            e.accept()
+            return
+        super().mousePressEvent(e)
 
     def _active(self, on):
         self.setProperty("active", "true" if on else "false")
@@ -92,6 +106,10 @@ class VoiceDrop(QFrame):
         if e.mimeData().hasUrls():
             e.acceptProposedAction()
             self._active(True)
+
+    def dragMoveEvent(self, e):
+        if e.mimeData().hasUrls():
+            e.acceptProposedAction()
 
     def dragLeaveEvent(self, e):
         self._active(False)
@@ -301,6 +319,7 @@ class StudioPage(QWidget):
         voice.body.addWidget(self.instruct_edit)
         self.voice_drop = VoiceDrop()
         self.voice_drop.file_dropped.connect(self.add_voice)
+        self.voice_drop.clicked.connect(lambda: self.add_voice(None))
         voice.body.addWidget(self.voice_drop)
         self.voice_status = label("", "dim", True)
         voice.body.addWidget(self.voice_status)
@@ -683,20 +702,29 @@ class StudioPage(QWidget):
         self.asr.setEnabled(on and not script_only)
 
     def add_voice(self, path=None):
+        # Adding a voice never requires the model to be downloaded/ready.
         m = self.current_tts()
-        if m is None or not m.supports_cloning or m.builtin_voices or m.voice_mode == "design":
-            toast(self.window(), "The selected model does not use reference voices", "warn")
-            return
+        clone_ids = [x.id for x in self.catalog.values() if x.kind == "tts" and x.supports_cloning and not x.builtin_voices and x.voice_mode != "design"]
+        default_models = [m.id] if (m is not None and m.id in clone_ids) else clone_ids
         if not path:
-            path, _ = QFileDialog.getOpenFileName(self, "Choose a recording of the voice", "", "Audio (*.wav *.mp3 *.m4a *.flac *.ogg)")
+            path, _ = QFileDialog.getOpenFileName(self, "Choose a recording of the voice", str(Path.home()), "Audio (*.wav *.mp3 *.m4a *.flac *.ogg *.opus *.aac);;All files (*)")
         if not path:
             return
-        dlg = VoiceDialog(self.catalog, name=Path(path).stem, models=[m.id], parent=self)
+        if not Path(path).is_file():
+            QMessageBox.warning(self, "Could not add the voice", f"File not found:\n{path}")
+            return
+        if Path(path).suffix.lower() not in AUDIO_EXTS:
+            QMessageBox.warning(self, "Could not add the voice", "Please choose an audio file (WAV, MP3, M4A, FLAC, OGG, OPUS or AAC). WAV works best.")
+            return
+        dlg = VoiceDialog(self.catalog, name=Path(path).stem, models=default_models, parent=self)
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
         name, models, ref_text = dlg.values()
         if not name:
+            toast(self.window(), "Please enter a name for the voice", "warn")
             return
+        if not models:
+            models = default_models
         try:
             v = self.store.import_audio(path, name, models, ref_text)
         except Exception as e:

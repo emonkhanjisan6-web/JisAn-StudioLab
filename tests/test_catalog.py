@@ -29,6 +29,17 @@ def main():
     assert [s[0] for s in parler.speakers] == ["Arjun", "Aditi"]
     assert parler.voice_mode == "speakers" and parler.supports_instruct
     assert "gated" in (parler.description + parler.notes).lower()
+
+    assert ids.index("piper_bn_bd") == ids.index("indic_parler_tts") + 1
+    assert ids.index("indicf5_bn") == ids.index("piper_bn_bd") + 1
+    piper = catalog["piper_bn_bd"]
+    assert piper.repo == "rhasspy/piper-voices" and len(piper.speakers) == 16
+    assert piper.voice_mode == "speakers" and not piper.torch and not piper.supports_cloning
+    f5 = catalog["indicf5_bn"]
+    assert f5.repo == "ai4bharat/IndicF5" and f5.license.startswith("MIT")
+    assert f5.supports_cloning and f5.needs_reference and f5.languages == ["bn"]
+    assert "gated" in (f5.description + f5.notes).lower()
+    assert len(catalog) == 20
     print("CATALOG OK", len(catalog))
 
 
