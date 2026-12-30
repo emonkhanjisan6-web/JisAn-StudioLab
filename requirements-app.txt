@@ -4,5 +4,5 @@ psutil>=5.9
 numpy>=1.26
 soundfile>=0.12
 imageio-ffmpeg>=0.5
-nvidia-ml-py>=12.535
+nvidia-ml-py>=13.620.70
 uv>=0.4
